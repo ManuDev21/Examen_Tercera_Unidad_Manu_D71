@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Logística Mexicana S.A. de C.V. — Sistema Inteligente de Distribución</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <!-- Orbes ambientales para Glassmorfismo y Liquid Glass estilo Apple -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Modal de visualización para TODAS las gráficas -->
+  <div id="chart-modal" class="chart-modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div class="modal-title" id="modal-chart-title">Visualización de Gráfica</div>
+        <div class="modal-actions">
+          <div class="dim-toggle" id="modal-dim-toggle">
+            <button class="dim-btn active" data-dim="2d">2D</button>
+            <button class="dim-btn" data-dim="3d">3D</button>
+          </div>
+          <button class="btn-ghost-sm" id="modal-close">Cerrar</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <canvas id="modal-2d-canvas"></canvas>
+        <div id="modal-2d-dom" class="modal-2d-dom hidden"></div>
+        <div id="modal-3d-wrap" class="plotly-3d-wrap modal-3d hidden"></div>
+      </div>
+    </div>
+  </div>
+  <!-- Globo de texto flotante para todos los botones ? -->
+  <div id="global-tooltip" class="speech-tooltip" role="tooltip" aria-hidden="true">
+    <div class="speech-tooltip-header">
+      <span class="speech-tooltip-dot"></span>
+      <span id="tooltip-title">Explicación</span>
+    </div>
+    <div id="tooltip-body" class="speech-tooltip-body"></div>
+    <div class="speech-tooltip-arrow"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13" rx="2"></rect>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">Logística Mexicana</div>
+          <div class="brand-sub">S.A. de C.V. · Examen U3</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <div class="nav-label">Panel Principal</div>
+        <button class="nav-item active" data-view="resumen">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          </span>
+          <span>Resumen Ejecutivo</span>
+          <span class="status-dot" id="dot-resumen"></span>
+        </button>
+
+        <div class="nav-label">Actividades del Examen</div>
+        <button class="nav-item" data-view="datos">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>
+          </span>
+          <span>Generación de Datos</span>
+          <span class="status-dot" id="dot-datos"></span>
+        </button>
+        <button class="nav-item" data-view="rf">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M12 15 5 9l7-6 7 6-7 6Z"/><path d="m7 13-3 3h16l-3-3"/></svg>
+          </span>
+          <span>Random Forest</span>
+          <span class="status-dot" id="dot-rf"></span>
+        </button>
+        <button class="nav-item" data-view="kmeans">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="3"/><circle cx="17" cy="7" r="3"/><circle cx="12" cy="17" r="3"/><path d="M9.5 8.5 11 14.5"/><path d="M14.5 8.5 13 14.5"/></svg>
+          </span>
+          <span>K-Means &amp; PCA</span>
+          <span class="status-dot" id="dot-kmeans"></span>
+        </button>
+        <button class="nav-item" data-view="cnn">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+          </span>
+          <span>Red CNN (MNIST)</span>
+          <span class="status-dot" id="dot-cnn"></span>
+        </button>
+        <button class="nav-item" data-view="verificacion">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <span>Verificación</span>
+          <span class="status-dot" id="dot-verificacion"></span>
+        </button>
+
+        <div class="nav-label">Herramientas Interactivas</div>
+        <button class="nav-item" data-view="simulador">
+          <span class="nav-icon">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+          </span>
+          <span>Simulador de Envíos</span>
+          <span class="badge-mini">LIVE</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="pipeline-box">
+          <div class="pipeline-box-title">
+            <span>Control del Pipeline</span>
+            <button class="help-btn" data-tip-title="Ejecución Modular del Pipeline" data-tip-body="Ejecuta en orden los 5 módulos independientes (Generación de Datos → Random Forest → K-Means → CNN PyTorch → Verificación). Puedes elegir 1,000,000 registros como indica el examen o una muestra más rápida para pruebas."></button>
+          </div>
+          <label class="field-mini">
+            <span>Registros (TOTAL_ENVIOS)</span>
+            <select id="cfg-envios">
+              <option value="1000000" selected>1,000,000 (Examen completo)</option>
+              <option value="250000">250,000 (Intermedio)</option>
+              <option value="50000">50,000 (Prueba rápida)</option>
+            </select>
+          </label>
+          <div class="field-row">
+            <label class="field-mini">
+              <span>Épocas CNN</span>
+              <select id="cfg-epocas">
+                <option value="5" selected>5 épocas</option>
+                <option value="3">3 épocas</option>
+                <option value="1">1 época</option>
+              </select>
+            </label>
+            <label class="check-mini">
+              <input type="checkbox" id="cfg-cnn" checked />
+              <span>Entrenar CNN</span>
+            </label>
+          </div>
+          <button id="btn-ejecutar" class="btn-primary full-width">
+            <span class="btn-pulse"></span>
+            Ejecutar Pipeline Completo
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="main-content">
+      <!-- Topbar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="page-title">Resumen Ejecutivo</h1>
+          <p id="page-subtitle">Sistema Inteligente de Distribución · Arquitectura Modular en Python + Flask</p>
+        </div>
+        <div class="topbar-right">
+          <div class="meta-pill" id="meta-ultima">
+            <span class="meta-dot"></span>
+            <span id="meta-ultima-text">Cargando estado...</span>
+          </div>
+          <button class="btn-ghost" id="btn-toggle-logs" title="Ver consola de ejecución">
+            Consola
+          </button>
+        </div>
+      </header>
+
+      <!-- Barra de progreso en vivo -->
+      <div id="progress-banner" class="progress-banner hidden">
+        <div class="progress-top">
+          <div class="progress-stage">
+            <span class="spinner"></span>
+            <strong id="progress-stage-text">Ejecutando...</strong>
+          </div>
+          <span id="progress-pct" class="mono">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Consola desplegable -->
+      <div id="console-drawer" class="console-drawer hidden">
+        <div class="console-header">
+          <span>Registro de ejecución en tiempo real (modulos/pipeline.py)</span>
+          <button class="btn-tiny" id="btn-close-logs">Cerrar</button>
+        </div>
+        <pre id="console-logs" class="console-body">Esperando ejecución...</pre>
+      </div>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 0: RESUMEN EJECUTIVO                                -->
+      <!-- ========================================================= -->
+      <section id="view-resumen" class="view-section active">
+        <div class="kpi-grid">
+          <div class="kpi-card fade-up">
+            <div class="kpi-head">
+              <span class="kpi-label">Envíos Analizados</span>
+              <button class="help-btn" data-tip-title="Dataset Sintético Logístico" data-tip-body="Total de envíos generados en la Actividad 1 con 5 variables operativas (distancia, peso, tráfico, horas de preparación y paquetes) y una variable objetivo binaria de retraso basada en función logística sigmoide."></button>
+            </div>
+            <div class="kpi-value" id="kpi-total">—</div>
+            <div class="kpi-foot" id="kpi-total-sub">Sin datos cargados</div>
+          </div>
+
+          <div class="kpi-card fade-up">
+            <div class="kpi-head">
+              <span class="kpi-label">Random Forest (Accuracy / F1)</span>
+              <button class="help-btn" data-tip-title="Desempeño del Clasificador Supervisado" data-tip-body="Exactitud (Accuracy) y puntaje F1 del modelo RandomForestClassifier (100 árboles, profundidad 18, balanceado) evaluado sobre el 20% de los datos reservados para prueba."></button>
+            </div>
+            <div class="kpi-value accent-indigo" id="kpi-rf-acc">—</div>
+            <div class="kpi-foot" id="kpi-rf-sub">ROC-AUC: —</div>
+          </div>
+
+          <div class="kpi-card fade-up">
+            <div class="kpi-head">
+              <span class="kpi-label">Segmentación K-Means</span>
+              <button class="help-btn" data-tip-title="Agrupamiento No Supervisado (k=3)" data-tip-body="Divide los envíos en 3 segmentos operativos homogéneos después de estandarizar las variables con StandardScaler, permitiendo diseñar estrategias de despacho diferenciadas por nivel de riesgo."></button>
+            </div>
+            <div class="kpi-value accent-amber" id="kpi-km-clusters">3 Clusters</div>
+            <div class="kpi-foot" id="kpi-km-sub">Varianza PCA 2D: —</div>
+          </div>
+
+          <div class="kpi-card fade-up">
+            <div class="kpi-head">
+              <span class="kpi-label">Red Neuronal CNN (MNIST)</span>
+              <button class="help-btn" data-tip-title="Visión por Computadora con PyTorch" data-tip-body="Precisión alcanzada por la Red Neuronal Convolucional (2 capas Conv2d + MaxPool + 2 capas densas) entrenada sobre 60,000 imágenes y evaluada en 10,000 dígitos de prueba para lectura automática de guías."></button>
+            </div>
+            <div class="kpi-value accent-emerald" id="kpi-cnn-acc">—</div>
+            <div class="kpi-foot" id="kpi-cnn-sub">Dispositivo: —</div>
+          </div>
+        </div>
+
+        <!-- Mapa de Arquitectura Modular -->
+        <div class="card fade-up">
+          <div class="card-header">
+            <div>
+              <h2>Arquitectura Modular del Sistema</h2>
+              <p class="card-sub">Evolución del código monolítico (p28examenunidad3.py) a módulos independientes en Python + Flask</p>
+            </div>
+            <button class="help-btn" data-tip-title="Modularización Solicitada en el Examen" data-tip-body="La instrucción principal de p28examenunidad3.py indica dividir el programa monolítico en módulos independientes. Cada bloque aquí es un archivo Python desacoplado dentro de la carpeta modulos/, orquestado por pipeline.py y expuesto vía Flask."></button>
+          </div>
+          <div class="arch-flow">
+            <div class="arch-node" data-jump="datos">
+              <div class="arch-badge">Módulo 1</div>
+              <div class="arch-title">generacion_datos.py</div>
+              <div class="arch-desc">Simulación de 1M envíos, puntuación de riesgo y función sigmoide.</div>
+              <div class="arch-out">→ envios_logistica.csv</div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node" data-jump="rf">
+              <div class="arch-badge">Módulo 2</div>
+              <div class="arch-title">modelo_random_forest.py</div>
+              <div class="arch-desc">Clasificación supervisada de retrasos, ROC y matriz de confusión.</div>
+              <div class="arch-out">→ random_forest.joblib</div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node" data-jump="kmeans">
+              <div class="arch-badge">Módulo 3</div>
+              <div class="arch-title">modelo_kmeans.py</div>
+              <div class="arch-desc">Escalado, clustering k=3, perfiles de negocio y proyección PCA.</div>
+              <div class="arch-out">→ kmeans.joblib</div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node" data-jump="cnn">
+              <div class="arch-badge">Módulo 4</div>
+              <div class="arch-title">modelo_cnn.py</div>
+              <div class="arch-desc">RedCNN en PyTorch sobre MNIST para lectura de códigos.</div>
+              <div class="arch-out">→ cnn_logistica.pth</div>
+            </div>
+            <div class="arch-arrow">→</div>
+            <div class="arch-node" data-jump="verificacion">
+              <div class="arch-badge">Módulo 5</div>
+              <div class="arch-title">verificacion.py</div>
+              <div class="arch-desc">Validaciones assert obligatorias y auditoría de artefactos.</div>
+              <div class="arch-out">→ 4 Asserts OK</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Graficas resumen -->
+        <div class="grid-2">
+          <div class="card fade-up">
+            <div class="card-header">
+              <div>
+                <h3>Balance de Retrasos en la Operación</h3>
+                <p class="card-sub">Proporción de envíos a tiempo vs retrasados</p>
+              </div>
+              <button class="help-btn" data-tip-title="Distribución de la Variable Objetivo" data-tip-body="Muestra cuántos envíos llegaron a tiempo (0) frente a los que sufrieron retraso (1). Como existe desbalance natural, Random Forest utiliza class_weight='balanced' para no sesgarse hacia la clase mayoritaria."></button>
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-resumen-balance"></canvas></div>
+          </div>
+
+          <div class="card fade-up">
+            <div class="card-header">
+              <div>
+                <h3>Comparativa de Riesgo por Cluster K-Means</h3>
+                <p class="card-sub">Porcentaje de retrasos detectado en cada segmento operativo</p>
+              </div>
+              <button class="help-btn" data-tip-title="Tasa de Retraso por Segmento" data-tip-body="Aunque K-Means NO utiliza la columna 'retraso' durante el entrenamiento (aprendizaje no supervisado), al analizar los grupos resultantes se observa cómo separan naturalmente perfiles de bajo, medio y alto riesgo de retraso."></button>
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-resumen-clusters"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 1: ACTIVIDAD 1 - GENERACION DE DATOS                -->
+      <!-- ========================================================= -->
+      <section id="view-datos" class="view-section">
+        <div class="section-banner">
+          <div>
+            <span class="pill-indigo">Actividad 1 · Bloque 2</span>
+            <h2>Generación y Análisis Exploratorio de Datos (EDA)</h2>
+            <p>Simulación probabilística de envíos para Logística Mexicana S.A. de C.V. con modelo logístico de riesgo.</p>
+          </div>
+          <button class="help-btn lg" data-tip-title="¿Cómo se generan los datos?" data-tip-body="Se generan 5 variables independientes con distribuciones uniformes/discretas: distancia (1-1500 km), peso (0.1-40 kg), tráfico (1-10), preparación (0.1-12 h) y paquetes (1-20). Con ellas se calcula una puntuación lineal z que pasa por la función sigmoide σ(z)=1/(1+e^-z) para obtener la probabilidad de retraso."></button>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Fórmula de Puntuación de Riesgo &amp; Sigmoide</h3>
+                <p class="card-sub">Transformación de variables operativas a probabilidad de retraso</p>
+              </div>
+              <button class="help-btn" data-tip-title="Función Logística (Sigmoide)" data-tip-body="La función sigmoide mapea cualquier puntuación z ∈ (-∞, +∞) al intervalo (0, 1). Si z = 0, la probabilidad es exactamente 50%. Valores positivos grandes acercan la probabilidad a 100% (retraso casi seguro)."></button>
+            </div>
+            <div class="formula-box mono">
+              z = -3.8 + 0.85·(dist/100) + 0.32·(tráf-5) + 0.55·(prep-2) + 0.08·((peso-20)/5) + 0.18·(paq-2)<br/>
+              P(retraso = 1) = 1 / (1 + e<sup>-z</sup>)
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-sigmoide"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Distribución y Tasa de Retraso por Variable</h3>
+                <p class="card-sub">Histograma de frecuencias (barras) y % de retraso (línea)</p>
+              </div>
+              <div class="header-actions">
+                <div class="dim-toggle" data-toggle-group="eda">
+                  <button class="dim-btn active" data-dim="2d">2D</button>
+                  <button class="dim-btn" data-dim="3d">3D</button>
+                </div>
+                <select id="select-eda-var" class="select-clean">
+                  <option value="distancia_km">Distancia (km)</option>
+                  <option value="preparacion_horas">Preparación (h)</option>
+                  <option value="trafico">Tráfico (1-10)</option>
+                  <option value="paquetes">Paquetes</option>
+                  <option value="peso_kg">Peso (kg)</option>
+                </select>
+                <button class="help-btn" data-tip-title="Gráfica Combinada 2D y Superficie 3D" data-tip-body="En modo 2D ves el histograma y la tasa de retraso por variable. Cambia a modo 3D para rotar la superficie logística de probabilidad combinando Distancia (km) y Preparación (horas)."></button>
+              </div>
+            </div>
+            <div id="wrap-eda-2d" class="chart-wrap"><canvas id="chart-eda-hist"></canvas></div>
+            <div id="wrap-eda-3d" class="plotly-3d-wrap hidden"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Matriz de Correlación de Pearson</h3>
+                <p class="card-sub">Relación lineal entre variables predictoras y la variable retraso</p>
+              </div>
+              <button class="help-btn" data-tip-title="Interpretación de la Correlación" data-tip-body="Los valores van de -1 a +1. Entre variables independientes la correlación es cercana a 0 (fueron generadas independientemente), mientras que en la columna 'retraso' destacan la distancia y las horas de preparación como los factores más correlacionados."></button>
+            </div>
+            <div id="corr-heatmap" class="heatmap-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Resumen Estadístico (datos.describe())</h3>
+                <p class="card-sub">Media, desviación estándar, cuartiles y extremos</p>
+              </div>
+              <button class="help-btn" data-tip-title="Estadística Descriptiva" data-tip-body="Equivalente exacto a datos.describe() de Pandas: verifica que los rangos (mínimo y máximo) y promedios coincidan con las especificaciones del problema logístico."></button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="tabla-describe">
+                <thead>
+                  <tr><th>Variable</th><th>Media</th><th>Desv.</th><th>Mín</th><th>Mediana</th><th>Máx</th></tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Muestra de Registros Generados (datos.head())</h3>
+              <p class="card-sub">Primeros 12 envíos guardados en datos/envios_logistica.csv</p>
+            </div>
+            <button class="help-btn" data-tip-title="Vista Previa del Dataset" data-tip-body="Muestra los primeros registros reales del DataFrame generado. Cada fila representa un envío individual con sus 5 atributos y su etiqueta binaria de retraso (0 = A tiempo, 1 = Retrasado)."></button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="tabla-muestra">
+              <thead>
+                <tr><th>#</th><th>Distancia (km)</th><th>Peso (kg)</th><th>Tráfico</th><th>Preparación (h)</th><th>Paquetes</th><th>Retraso</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 2: ACTIVIDAD 2 - RANDOM FOREST                      -->
+      <!-- ========================================================= -->
+      <section id="view-rf" class="view-section">
+        <div class="section-banner">
+          <div>
+            <span class="pill-indigo">Actividad 2 · Bloque 3 · Aprendizaje Supervisado</span>
+            <h2>Clasificador Random Forest para Predicción de Retrasos</h2>
+            <p>Ensamble de 100 árboles de decisión (max_depth=18, class_weight="balanced") con división estratificada 80/20.</p>
+          </div>
+          <button class="help-btn lg" data-tip-title="¿Cómo funciona Random Forest?" data-tip-body="Random Forest entrena 100 árboles de decisión distintos usando muestras aleatorias (Bootstrap) y subconjuntos de variables. Para predecir si un envío se retrasará, cada árbol emite un voto y la decisión final se toma por mayoría, reduciendo el sobreajuste (overfitting)."></button>
+        </div>
+
+        <div class="kpi-grid cols-5">
+          <div class="kpi-card compact">
+            <div class="kpi-head">
+              <span class="kpi-label">Accuracy</span>
+              <button class="help-btn" data-tip-title="Exactitud (Accuracy)" data-tip-body="Porcentaje total de envíos clasificados correctamente (tanto a tiempo como retrasados) sobre el conjunto de prueba."></button>
+            </div>
+            <div class="kpi-value" id="rf-acc">—</div>
+          </div>
+          <div class="kpi-card compact">
+            <div class="kpi-head">
+              <span class="kpi-label">Precision</span>
+              <button class="help-btn" data-tip-title="Precisión (Precision)" data-tip-body="De todos los envíos que el modelo predijo como RETRASADOS, ¿qué porcentaje realmente se retrasó? Mide la confiabilidad de las alertas de retraso."></button>
+            </div>
+            <div class="kpi-value" id="rf-prec">—</div>
+          </div>
+          <div class="kpi-card compact">
+            <div class="kpi-head">
+              <span class="kpi-label">Recall</span>
+              <button class="help-btn" data-tip-title="Sensibilidad (Recall)" data-tip-body="De todos los envíos que REALMENTE se retrasaron, ¿qué porcentaje logró detectar el modelo? Clave para no dejar pasar entregas problemáticas."></button>
+            </div>
+            <div class="kpi-value" id="rf-rec">—</div>
+          </div>
+          <div class="kpi-card compact">
+            <div class="kpi-head">
+              <span class="kpi-label">F1-Score</span>
+              <button class="help-btn" data-tip-title="Puntaje F1" data-tip-body="Media armónica entre Precision y Recall: F1 = 2·(P·R)/(P+R). Resume en un solo número el equilibrio entre evitar falsas alarmas y detectar retrasos reales."></button>
+            </div>
+            <div class="kpi-value accent-indigo" id="rf-f1">—</div>
+          </div>
+          <div class="kpi-card compact">
+            <div class="kpi-head">
+              <span class="kpi-label">ROC-AUC</span>
+              <button class="help-btn" data-tip-title="Área Bajo la Curva ROC" data-tip-body="Mide la capacidad discriminativa del modelo para separar envíos a tiempo de retrasados en todos los posibles umbrales de probabilidad. 0.5 es azar y 1.0 es separación perfecta."></button>
+            </div>
+            <div class="kpi-value accent-emerald" id="rf-auc">—</div>
+          </div>
+        </div>
+
+        <!-- Representacion visual del algoritmo Random Forest -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Representación Visual del Algoritmo Random Forest (Árbol Real #0 + Votación del Bosque)</h3>
+              <p class="card-sub">Inspecciona las reglas reales aprendidas por el primer árbol del ensamble y simula el paso de un envío</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn-soft" id="btn-animar-rf">Animar Flujo de Decisión</button>
+              <button class="help-btn" data-tip-title="Árbol Real Extraído del Modelo" data-tip-body="Este diagrama NO es genérico: se extrae directamente de modelo_rf.estimators_[0].tree_. Cada nodo muestra la variable y el umbral exacto que divide los envíos hacia la izquierda (≤ umbral) o derecha (> umbral), hasta llegar a la probabilidad de retraso en las hojas."></button>
+            </div>
+          </div>
+          <div class="algo-canvas-wrap">
+            <svg id="svg-rf-tree" class="rf-tree-svg" viewBox="0 0 960 360" preserveAspectRatio="xMidYMid meet"></svg>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Matriz de Confusión Interactiva</h3>
+                <p class="card-sub">Comparación entre valor real y predicción en conjunto de prueba</p>
+              </div>
+              <button class="help-btn" data-tip-title="Matriz de Confusión" data-tip-body="VN (Verdaderos Negativos): A tiempo bien predichos. FP (Falsos Positivos): Falsas alarmas de retraso. FN (Falsos Negativos): Retrasos no detectados. VP (Verdaderos Positivos): Retrasos correctamente anticipados."></button>
+            </div>
+            <div id="rf-confusion-grid" class="confusion-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Importancia de Variables (Feature Importances)</h3>
+                <p class="card-sub">Contribución relativa de cada variable a la reducción de impureza Gini</p>
+              </div>
+              <button class="help-btn" data-tip-title="Importancia de Variables" data-tip-body="Mide cuánto ayuda cada variable a reducir la incertidumbre (impureza de Gini) a lo largo de los 100 árboles. Permite a Logística Mexicana saber qué factores priorizar para reducir retrasos."></button>
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-rf-importancia"></canvas></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Curva ROC (Receiver Operating Characteristic)</h3>
+                <p class="card-sub">Tasa de Verdaderos Positivos vs Falsos Positivos</p>
+              </div>
+              <button class="help-btn" data-tip-title="Curva ROC" data-tip-body="Compara la sensibilidad (TPR) frente a la tasa de falsas alarmas (FPR) al variar el umbral de clasificación. Mientras más se acerque la curva a la esquina superior izquierda, mejor distingue el modelo entre clases."></button>
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-rf-roc"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Distribución de Probabilidades Predichas</h3>
+                <p class="card-sub">Separación entre envíos reales A tiempo (verde) y Retrasados (rojo)</p>
+              </div>
+              <div class="header-actions">
+                <div class="dim-toggle" data-toggle-group="rf">
+                  <button class="dim-btn active" data-dim="2d">2D</button>
+                  <button class="dim-btn" data-dim="3d">3D</button>
+                </div>
+                <button class="help-btn" data-tip-title="Probabilidades 2D y Paisaje 3D" data-tip-body="En 2D observas el histograma de probabilidades predichas por clase real. En 3D exploras un paisaje interactivo de cómo la Distancia y el Tráfico elevan la probabilidad de retraso."></button>
+              </div>
+            </div>
+            <div id="wrap-rf-2d" class="chart-wrap short"><canvas id="chart-rf-probs"></canvas></div>
+            <div id="wrap-rf-3d" class="plotly-3d-wrap short hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 3: ACTIVIDAD 3 - K-MEANS & PCA                      -->
+      <!-- ========================================================= -->
+      <section id="view-kmeans" class="view-section">
+        <div class="section-banner">
+          <div>
+            <span class="pill-amber">Actividad 3 · Bloque 4 · Aprendizaje No Supervisado</span>
+            <h2>Segmentación de Envíos con K-Means &amp; Proyección PCA</h2>
+            <p>Estandarización con StandardScaler y agrupamiento en k=3 perfiles operativos sin etiquetas previas.</p>
+          </div>
+          <button class="help-btn lg" data-tip-title="¿Por qué StandardScaler antes de K-Means?" data-tip-body="K-Means calcula distancias euclidianas entre puntos. Como distancia_km llega a 1500 y trafico solo a 10, sin estandarizar la distancia dominaría por completo. StandardScaler transforma todas las variables a media 0 y desviación estándar 1."></button>
+        </div>
+
+        <!-- Tarjetas de los 3 clusters -->
+        <div class="grid-3" id="kmeans-profile-cards"></div>
+
+        <!-- Representacion animada del algoritmo K-Means -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Simulación Animada del Algoritmo K-Means Paso a Paso</h3>
+              <p class="card-sub">Observa cómo los centroides se inicializan, asignan envíos por distancia euclidiana y se recalculan hasta converger</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn-soft" id="btn-km-step">Siguiente Paso</button>
+              <button class="btn-primary-sm" id="btn-km-play">Reproducir</button>
+              <button class="btn-ghost-sm" id="btn-km-reset">Reiniciar</button>
+              <button class="help-btn" data-tip-title="Mecánica Interna de K-Means" data-tip-body="1) Inicialización: coloca k=3 centroides. 2) Asignación: cada envío se une al centroide más cercano. 3) Actualización: cada centroide se mueve al promedio de sus puntos asignados. 4) Repite hasta que los centroides dejan de moverse (convergencia)."></button>
+            </div>
+          </div>
+          <div class="km-sim-bar">
+            <span class="pill-neutral" id="km-sim-iter">Iteración: 0</span>
+            <span class="km-sim-status" id="km-sim-status">Listo para iniciar la simulación interactiva de centroides.</span>
+          </div>
+          <canvas id="canvas-kmeans-sim" width="900" height="300" class="algo-canvas"></canvas>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Dispersión Interactiva de Envíos por Cluster</h3>
+                <p class="card-sub">Explora los 3 clusters en cualquier par de variables o en componentes principales PCA</p>
+              </div>
+              <div class="header-actions">
+                <div class="dim-toggle" data-toggle-group="kmeans">
+                  <button class="dim-btn active" data-dim="2d">2D</button>
+                  <button class="dim-btn" data-dim="3d">3D</button>
+                </div>
+                <select id="km-axis-mode" class="select-clean">
+                  <option value="dist_peso">Distancia vs Peso (Examen)</option>
+                  <option value="pca">Proyección PCA 2D (PC1 vs PC2)</option>
+                  <option value="dist_prep">Distancia vs Preparación</option>
+                  <option value="traf_paq">Tráfico vs Paquetes</option>
+                </select>
+                <button class="help-btn" data-tip-title="Visualización 2D, PCA y Cubo 3D" data-tip-body="En 2D puedes ver el plano original Distancia vs Peso o PCA 2D. Cambia a 3D para rotar y hacer zoom sobre los 3 clusters y sus centroides en el espacio Distancia × Peso × Preparación."></button>
+              </div>
+            </div>
+            <div id="wrap-kmeans-2d" class="chart-wrap"><canvas id="chart-km-scatter"></canvas></div>
+            <div id="wrap-kmeans-3d" class="plotly-3d-wrap hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Perfil Comparativo Radar de los 3 Clusters</h3>
+                <p class="card-sub">Huella normalizada (0–100) de las 5 variables en cada segmento</p>
+              </div>
+              <button class="help-btn" data-tip-title="Gráfico Radar (Araña)" data-tip-body="Permite comparar de un vistazo qué caracteriza a cada cluster: por ejemplo, qué grupo concentra mayores distancias, mayor tiempo de preparación o mayor tráfico promedio."></button>
+            </div>
+            <div class="chart-wrap"><canvas id="chart-km-radar"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Método del Codo (Elbow Method) — Justificación de k = 3</h3>
+              <p class="card-sub">Inercia (suma de distancias cuadradas intra-cluster) para k = 1 hasta k = 6</p>
+            </div>
+            <button class="help-btn" data-tip-title="¿Qué es la Inercia y el Método del Codo?" data-tip-body="La inercia mide qué tan compactos son los clusters (menor = más compactos). Al aumentar k, la inercia siempre baja, pero buscamos el 'codo' donde la ganancia marginal comienza a estabilizarse, logrando un buen equilibrio entre simplicidad y segmentación."></button>
+          </div>
+          <div class="chart-wrap short"><canvas id="chart-km-elbow"></canvas></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 4: ACTIVIDAD 4 - CNN (MNIST)                        -->
+      <!-- ========================================================= -->
+      <section id="view-cnn" class="view-section">
+        <div class="section-banner">
+          <div>
+            <span class="pill-emerald">Actividad 4 · Bloque 5 · Aprendizaje Profundo (PyTorch)</span>
+            <h2>Red Neuronal Convolucional (RedCNN) — Reconocimiento de Dígitos MNIST</h2>
+            <p>Visión por computadora para lectura automatizada de códigos numéricos en guías y paquetes logísticos.</p>
+          </div>
+          <button class="help-btn lg" data-tip-title="¿Cómo ve una CNN?" data-tip-body="Una Red Neuronal Convolucional aplica filtros deslizantes (kernels 3×3) sobre la imagen 28×28. La capa Conv1 detecta bordes simples, MaxPool reduce tamaño conservando lo relevante, Conv2 combina bordes en curvas/trazos, y las capas densas (FC1 y FC2) clasifican el dígito del 0 al 9."></button>
+        </div>
+
+        <!-- Diagrama interactivo de arquitectura RedCNN -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Representación Interactiva de la Arquitectura RedCNN</h3>
+              <p class="card-sub">Flujo de tensores desde la imagen 1×28×28 hasta la clasificación de 10 dígitos</p>
+            </div>
+            <button class="help-btn" data-tip-title="Capas exactas de RedCNN" data-tip-body="Implementa exactamente la arquitectura de p28examenunidad3.py: Conv2d(1,32,3,pad=1) → ReLU → MaxPool(2) → Conv2d(32,64,3,pad=1) → ReLU → MaxPool(2) → Flatten(3136) → Linear(3136,128) → ReLU → Linear(128,10)."></button>
+          </div>
+          <div id="cnn-arch-diagram" class="cnn-arch-flow"></div>
+        </div>
+
+        <!-- Laboratorio Interactivo: Lienzo de Dibujo + Feature Maps en vivo -->
+        <div class="card highlight-card">
+          <div class="card-header">
+            <div>
+              <h3>Laboratorio en Vivo: Dibuja un Dígito de Guía y Observa el Interior de la CNN</h3>
+              <p class="card-sub">Dibuja un número (0–9) con el mouse o selecciona una muestra real de MNIST para ver predicción y mapas de activación Conv1/Conv2</p>
+            </div>
+            <button class="help-btn" data-tip-title="Inferencia en Tiempo Real + Feature Maps" data-tip-body="Al dibujar o elegir un dígito, el lienzo se escala a 28×28 píxeles, se normaliza con media 0.1307 y desv. 0.3081, y se envía a la red PyTorch entrenada. Además de las probabilidades, ves las activaciones reales de 8 filtros de Conv1 (14×14) y Conv2 (7×7)."></button>
+          </div>
+
+          <div class="cnn-lab-grid">
+            <div class="cnn-draw-col">
+              <div class="canvas-frame">
+                <canvas id="canvas-digit" width="224" height="224"></canvas>
+              </div>
+              <div class="draw-controls">
+                <button class="btn-primary-sm" id="btn-digit-predict">Reconocer Dígito</button>
+                <button class="btn-ghost-sm" id="btn-digit-clear">Limpiar</button>
+              </div>
+              <div class="mnist-gallery-label">O haz clic en una muestra real de prueba MNIST:</div>
+              <div id="mnist-gallery" class="mnist-gallery"></div>
+            </div>
+
+            <div class="cnn-result-col">
+              <div class="pred-banner">
+                <div>
+                  <span class="pred-label">Dígito Reconocido</span>
+                  <div class="pred-big" id="cnn-live-pred">—</div>
+                </div>
+                <div class="pred-conf-box">
+                  <span class="pred-label">Confianza Softmax</span>
+                  <div class="pred-conf" id="cnn-live-conf">—%</div>
+                </div>
+              </div>
+              <div class="chart-wrap tiny"><canvas id="chart-cnn-live-probs"></canvas></div>
+
+              <div class="fmaps-section">
+                <div class="fmaps-title">
+                  <span>Mapas de Activación Conv1 (8 de 32 canales · 14×14)</span>
+                  <button class="help-btn sm" data-tip-title="Feature Maps Conv1" data-tip-body="Cada recuadro muestra la respuesta de un filtro convolucional 3×3 de la primera capa tras aplicar ReLU y MaxPool. Las zonas brillantes indican bordes o trazos que activan ese filtro."></button>
+                </div>
+                <div id="fmaps-conv1" class="fmaps-row"></div>
+
+                <div class="fmaps-title">
+                  <span>Mapas de Activación Conv2 (8 de 64 canales · 7×7)</span>
+                  <button class="help-btn sm" data-tip-title="Feature Maps Conv2" data-tip-body="La segunda capa convolucional combina patrones de Conv1 para detectar rasgos más abstractos (lazos, esquinas, líneas verticales) en resolución 7×7."></button>
+                </div>
+                <div id="fmaps-conv2" class="fmaps-row"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Curvas de Entrenamiento (Pérdida y Precisión por Época)</h3>
+                <p class="card-sub">Evolución de CrossEntropyLoss y Accuracy en entrenamiento y validación</p>
+              </div>
+              <button class="help-btn" data-tip-title="Convergencia del Entrenamiento" data-tip-body="Muestra cómo disminuye el error (Loss) y aumenta la precisión (Accuracy) en cada una de las épocas usando el optimizador Adam (lr=0.001)."></button>
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-cnn-history"></canvas></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Precisión por Dígito (0 al 9)</h3>
+                <p class="card-sub">Desempeño individual sobre las 10,000 imágenes de prueba</p>
+              </div>
+              <button class="help-btn" data-tip-title="Accuracy por Clase" data-tip-body="Permite identificar qué dígitos son casi 100% precisos (usualmente 0 y 1) y cuáles presentan ligeras confusiones por trazos similares (como 4 vs 9 o 3 vs 8)."></button>
+            </div>
+            <div class="chart-wrap short"><canvas id="chart-cnn-digits"></canvas></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Matriz de Confusión 10 × 10 (Dígitos MNIST)</h3>
+              <p class="card-sub">Filas = dígito real · Columnas = dígito predicho por RedCNN</p>
+            </div>
+            <div class="header-actions">
+              <div class="dim-toggle" data-toggle-group="cnn">
+                <button class="dim-btn active" data-dim="2d">2D</button>
+                <button class="dim-btn" data-dim="3d">3D</button>
+              </div>
+              <button class="help-btn" data-tip-title="Matriz de Confusión 2D y Superficie 3D" data-tip-body="En 2D la diagonal principal en azul oscuro concentra los aciertos. En 3D puedes rotar la superficie de elevación donde los picos altos representan los aciertos por cada dígito del 0 al 9."></button>
+            </div>
+          </div>
+          <div id="cnn-cm10" class="cm10-wrap"></div>
+          <div id="wrap-cnn-3d" class="plotly-3d-wrap hidden"></div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 5: ACTIVIDAD 5 - VERIFICACION Y AUDITORIA           -->
+      <!-- ========================================================= -->
+      <section id="view-verificacion" class="view-section">
+        <div class="section-banner">
+          <div>
+            <span class="pill-indigo">Actividad 5 · Bloque 6 · Integridad</span>
+            <h2>Verificación General y Auditoría de Artefactos</h2>
+            <p>Validación automática de los 4 asserts obligatorios y comprobación de archivos generados en datos/, modelos/ y resultados/.</p>
+          </div>
+          <button class="help-btn lg" data-tip-title="Verificación del Bloque 6" data-tip-body="Ejecuta las 4 aserciones exactas exigidas en p28examenunidad3.py para garantizar que no existan nulos, que los registros coincidan con TOTAL_ENVIOS, que haya exactamente 3 clusters y que retraso sea binario {0,1}."></button>
+        </div>
+
+        <div class="grid-2" id="verif-asserts-grid"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Gráficas Oficiales Generadas por Matplotlib (resultados/*.png)</h3>
+              <p class="card-sub">Archivos de imagen guardados en disco conforme a las instrucciones del examen</p>
+            </div>
+            <button class="help-btn" data-tip-title="Evidencias Gráficas en Disco" data-tip-body="Además de las gráficas interactivas del dashboard web, el backend modular genera y guarda exactamente las 3 figuras PNG solicitadas por p28examenunidad3.py en la carpeta resultados/."></button>
+          </div>
+          <div class="png-gallery">
+            <figure class="png-card">
+              <img id="img-oficial-cm" src="/resultados/matriz_confusion.png" alt="Matriz de confusión" />
+              <figcaption>resultados/matriz_confusion.png</figcaption>
+            </figure>
+            <figure class="png-card">
+              <img id="img-oficial-km" src="/resultados/segmentacion_kmeans.png" alt="Segmentación K-Means" />
+              <figcaption>resultados/segmentacion_kmeans.png</figcaption>
+            </figure>
+            <figure class="png-card">
+              <img id="img-oficial-cnn" src="/resultados/prediccion_cnn.png" alt="Predicción CNN" />
+              <figcaption>resultados/prediccion_cnn.png</figcaption>
+            </figure>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Inventario de Archivos Generados</h3>
+              <p class="card-sub">Estado, tamaño y fecha de actualización de datasets, modelos serializados y resultados</p>
+            </div>
+            <button class="help-btn" data-tip-title="Persistencia de Modelos y Datos" data-tip-body="Verifica que los archivos .csv, .joblib, .pth y .png existan físicamente en sus respectivas carpetas para garantizar reproducibilidad y despliegue."></button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="tabla-artefactos">
+              <thead>
+                <tr><th>Archivo</th><th>Descripción</th><th>Estado</th><th>Tamaño</th><th>Actualizado</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- VISTA 6: SIMULADOR INTEGRAL DE ENVIOS                     -->
+      <!-- ========================================================= -->
+      <section id="view-simulador" class="view-section">
+        <div class="section-banner">
+          <div>
+            <span class="pill-emerald">Herramienta Operativa en Tiempo Real</span>
+            <h2>Simulador Integral de Envíos (Random Forest + K-Means + Riesgo Teórico)</h2>
+            <p>Ajusta los parámetros de un nuevo envío para obtener en tiempo real la votación de los 100 árboles, el cluster asignado y el desglose de riesgo.</p>
+          </div>
+          <button class="help-btn lg" data-tip-title="Integración de Modelos en Producción" data-tip-body="Demuestra cómo Logística Mexicana utiliza en conjunto sus modelos entrenados: Random Forest predice el riesgo de retraso, K-Means clasifica el envío en su segmento operativo y la fórmula logística explica qué variable aporta más riesgo."></button>
+        </div>
+
+        <div class="sim-layout">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Parámetros del Envío</h3>
+                <p class="card-sub">Mueve los controles deslizantes para evaluar un envío</p>
+              </div>
+              <button class="help-btn" data-tip-title="Variables de Entrada" data-tip-body="Los rangos coinciden con los definidos en el entrenamiento: distancia (1-1500 km), peso (0.1-40 kg), tráfico (1-10), preparación (0.1-12 h) y paquetes (1-20)."></button>
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label"><span>Distancia (km)</span><strong id="val-dist" class="mono">650 km</strong></div>
+              <input type="range" id="sim-dist" min="1" max="1500" step="10" value="650" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label"><span>Peso (kg)</span><strong id="val-peso" class="mono">18.0 kg</strong></div>
+              <input type="range" id="sim-peso" min="0.5" max="40" step="0.5" value="18" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label"><span>Nivel de Tráfico (1–10)</span><strong id="val-traf" class="mono">6</strong></div>
+              <input type="range" id="sim-traf" min="1" max="10" step="1" value="6" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label"><span>Preparación (horas)</span><strong id="val-prep" class="mono">5.0 h</strong></div>
+              <input type="range" id="sim-prep" min="0.5" max="12" step="0.5" value="5" />
+            </div>
+
+            <div class="slider-group">
+              <div class="slider-label"><span>Cantidad de Paquetes</span><strong id="val-paq" class="mono">8</strong></div>
+              <input type="range" id="sim-paq" min="1" max="20" step="1" value="8" />
+            </div>
+
+            <div class="preset-row">
+              <button class="btn-ghost-sm" data-preset="bajo">Caso Óptimo</button>
+              <button class="btn-ghost-sm" data-preset="medio">Caso Moderado</button>
+              <button class="btn-ghost-sm" data-preset="alto">Caso Crítico</button>
+            </div>
+          </div>
+
+          <div class="sim-results-col">
+            <div class="card sim-verdict-card">
+              <div class="sim-verdict-top">
+                <div>
+                  <span class="kpi-label">Predicción Random Forest</span>
+                  <div class="verdict-badge" id="sim-verdict">—</div>
+                </div>
+                <div class="sim-prob-block">
+                  <span class="kpi-label">Probabilidad RF</span>
+                  <div class="sim-prob-num" id="sim-prob-rf">—%</div>
+                </div>
+                <div class="sim-prob-block">
+                  <span class="kpi-label">Probabilidad Teórica</span>
+                  <div class="sim-prob-num muted" id="sim-prob-teo">—%</div>
+                </div>
+              </div>
+
+              <div class="votes-bar-wrap">
+                <div class="votes-bar-head">
+                  <span>Votación de los 100 árboles del bosque</span>
+                  <span id="sim-votes-text" class="mono">—</span>
+                </div>
+                <div class="votes-track">
+                  <div id="sim-votes-ok" class="votes-ok" style="width: 50%"></div>
+                  <div id="sim-votes-delay" class="votes-delay" style="width: 50%"></div>
+                </div>
+              </div>
+
+              <div class="sim-cluster-pill" id="sim-cluster-box">
+                <span class="cluster-swatch" id="sim-cluster-swatch"></span>
+                <div>
+                  <strong id="sim-cluster-name">Cluster —</strong>
+                  <div id="sim-cluster-sub" class="card-sub">Tasa histórica de retrasos en este segmento: —%</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Contribución de Cada Variable al Riesgo</h3>
+                  <p class="card-sub">Aporte positivo (rojo = aumenta riesgo) o negativo (verde = reduce riesgo) a la puntuación z</p>
+                </div>
+                <button class="help-btn" data-tip-title="Explicabilidad del Riesgo" data-tip-body="Descompone el puntaje z del envío según la fórmula de la Actividad 1. Permite ver exactamente qué factor está empujando el envío hacia un posible retraso."></button>
+              </div>
+              <div class="chart-wrap short"><canvas id="chart-sim-contrib"></canvas></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/algorithms.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

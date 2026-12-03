@@ -1,0 +1,21 @@
+# Python cache and virtual environments
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Generated training data and downloaded MNIST files
+datos/*.csv
+datos/MNIST/
+
+# Generated model binaries (recreate by running the pipeline)
+modelos/*
+
+# Generated result files and report screenshots
+resultados/*.csv
+resultados/*.png
+resultados/*.joblib
+resultados/*.pth
+resultados/estado_dashboard.json
+resultados/capturas_reporte/
